@@ -1,0 +1,23 @@
+# Local data and caches
+data/
+*.tif
+*.gpkg
+*.shp
+*.parquet
+.venv/
+venv/
+.env
+outputs/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
