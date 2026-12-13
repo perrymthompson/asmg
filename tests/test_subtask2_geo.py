@@ -47,6 +47,7 @@ from src.subtask2_geo.regional_pipeline import (
 )
 from src.subtask2_geo.scoring import (
     LAYER_CONFIG,
+    REGIONAL_REFERENCE_BOUNDS,
     SCORING_COMPONENTS,
     add_normalized_score,
     compute_array_impact_score,
@@ -166,32 +167,74 @@ class ImpactScoreTests(unittest.TestCase):
             set(LAYER_CONFIG),
         )
 
+        raw_layers = {
+            layer: np.asarray([0.5, 0.5], dtype="float32")
+            for layer in LAYER_CONFIG
+        }
+        raw_layers["lightscore"] = np.asarray([0.0, 0.5], dtype="float32")
+        raw_layers["ghi_kwh_m2_year"] = np.asarray(
+            [2401.154, 2200.0],
+            dtype="float32",
+        )
         scores, impact = compute_array_impact_score(
-            {
-                "lightscore": np.asarray([0.0, 0.5], dtype="float32"),
-                "ghi_kwh_m2_year": np.asarray(
-                    [2401.154, 2200.0],
-                    dtype="float32",
-                ),
-                "pvout_kwh_kwp_year": np.asarray(
-                    [1500.0, 2100.0],
-                    dtype="float32",
-                ),
-                "rade9lnmu": np.asarray([2.0, 5.0], dtype="float32"),
-            }
+            raw_layers
         )
 
         self.assertEqual(
             set(scores),
-            {"score_light_need", "score_solar_suitability"},
+            {
+                name
+                for name, component in SCORING_COMPONENTS.items()
+                if component["bounds"] is not None
+            },
         )
         self.assertEqual(impact[0], 100.0)
+
+    def test_all_monotonic_score_components_have_fixed_bounds(self) -> None:
+        for component in SCORING_COMPONENTS.values():
+            if component["layer"] == "opta_degrees":
+                self.assertIsNone(component["bounds"])
+                self.assertIsNone(component["higher_is_better"])
+                continue
+            self.assertIn(component["layer"], REGIONAL_REFERENCE_BOUNDS)
+            self.assertIsNotNone(component["bounds"])
+            self.assertIn(component["higher_is_better"], (True, False))
+
+    def test_optional_layer_can_be_enabled_with_fixed_bounds(self) -> None:
+        components = {
+            name: dict(component)
+            for name, component in SCORING_COMPONENTS.items()
+        }
+        components["score_pvout_suitability"]["weight"] = 0.5
+        raw_layers = {
+            layer: np.asarray([0.5], dtype="float32")
+            for layer in LAYER_CONFIG
+        }
+        raw_layers["ghi_kwh_m2_year"] = np.asarray([2200.0], dtype="float32")
+        raw_layers["pvout_kwh_kwp_year"] = np.asarray(
+            [REGIONAL_REFERENCE_BOUNDS["pvout_kwh_kwp_year"][1]],
+            dtype="float32",
+        )
+
+        scores, impact = compute_array_impact_score(
+            raw_layers,
+            components=components,
+        )
+
+        self.assertAlmostEqual(
+            float(scores["score_pvout_suitability"][0]),
+            1.0,
+            places=6,
+        )
+        self.assertTrue(np.isfinite(impact[0]))
+        self.assertGreater(impact[0], 0.0)
 
     def test_optional_layer_requires_reference_bounds_before_weighting(self) -> None:
         components = {
             name: dict(component)
             for name, component in SCORING_COMPONENTS.items()
         }
+        components["score_pvout_suitability"]["bounds"] = None
         components["score_pvout_suitability"]["weight"] = 0.25
 
         with self.assertRaisesRegex(ValueError, "Set fixed reference bounds"):

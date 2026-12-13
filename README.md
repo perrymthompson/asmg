@@ -148,24 +148,30 @@ name; score overlays use the common 0-100 display scale.
 
 Only the established light-need and GHI-suitability components contribute to
 the default score. They each have weight `0.5`; the formula is a weighted
-geometric mean, so a zero component produces a zero impact score. Change the
-`weight` values in `SCORING_COMPONENTS` in `scoring.py` to tune them. The
-registry has a score-component entry for each raw layer. PVOUT,
-nighttime-radiance, population, proportion-lit, and standardized-residual
-components, along with the other optional solar layers, have weight zero and
-no score bounds by default, so they remain available without changing the
-score. GHI and PVOUT represent related solar-resource evidence, and the HREA
-light measures are related lighting evidence; adding multiple measures from
-either group without adjusting weights could count the same factor more than
-once.
+geometric mean, so a zero component produces a zero impact score. All
+monotonic score components have fixed bounds and directions in
+`SCORING_COMPONENTS` in `scoring.py`. Set a component's `weight` to `0` to
+exclude it or a positive value to include it; equal active weights give equal
+influence. Then rerun the regional pipeline to rebuild the score and map.
 
-To add a score component, give it a fixed `bounds` pair, select whether higher
-values mean greater or lower priority with `higher_is_better`, and set a
-positive `weight`. The pipeline rejects positive weights without reference
-bounds rather than silently deriving different cutoffs on each run. To add
-another Solar Atlas or HREA input, add its source name, units, resampling
-method, and display label to `LAYER_CONFIG`; the pipeline then aligns it and
-includes it in the cache and map.
+The lightscore and proportion-lit bounds use their documented 0-1 ranges, and
+the existing GHI reference uses its fixed Solar Atlas baseline. Bounds for the
+other scoreable layers use the 5th and 95th percentiles of valid values in the
+aligned 1 km Horn-Sudan raster. Population instead uses zero as its lower
+bound and its 95th percentile as its upper bound. Values outside bounds are
+clipped to 0 or 1. These references are fixed and are not recalculated for
+each run. The OPTA layer remains map-only because an optimal panel tilt angle
+has no meaningful "higher is better" direction without a specified
+installation tilt.
+
+GHI and PVOUT represent related solar-resource evidence, and the HREA light
+measures are related lighting evidence; including several related components
+can count similar evidence more than once. Also, the combined score remains
+NoData wherever any positively weighted layer is missing.
+
+To add another Solar Atlas or HREA input, add its source name, units,
+resampling method, and display label to `LAYER_CONFIG`; the pipeline then
+aligns it and includes it in the cache and map.
 
 The current grid uses EPSG:6933 and is aligned to the same origin for each
 cell size. Raster overlays are warped to Web Mercator for Leaflet display.

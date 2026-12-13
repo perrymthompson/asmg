@@ -10,6 +10,34 @@ import pandas as pd
 HREA_LIGHTSCORE_REFERENCE_BOUNDS = (0.0, 1.0)
 SOLAR_GHI_REFERENCE_BOUNDS = (1981.48095703125, 2401.154052734375)
 
+# Empirical bounds are the 5th and 95th percentiles of valid cells in the
+# aligned 1 km Horn-Sudan raster. Keep these fixed across scoring runs.
+REGIONAL_REFERENCE_BOUNDS = {
+    "lightscore": HREA_LIGHTSCORE_REFERENCE_BOUNDS,
+    "rade9lnmu": (0.99108845, 1.0187335),
+    "set_pop": (0.0, 957.37335),
+    "set_prplit": (0.0, 1.0),
+    "set_zscore": (-0.15167665, 1.0869317),
+    "ghi_kwh_m2_year": SOLAR_GHI_REFERENCE_BOUNDS,
+    "dni_kwh_m2_year": (1427.4881, 2236.0395),
+    "dif_kwh_m2_year": (780.23304, 947.06158),
+    "gti_kwh_m2_year": (1999.4445, 2550.1714),
+    "pvout_kwh_kwp_year": (1552.6539, 1960.6537),
+    "temp_c": (18.962639, 30.0),
+    "pvout_kwh_kwp_month_01": (145.16717, 181.44019),
+    "pvout_kwh_kwp_month_02": (136.23464, 168.64137),
+    "pvout_kwh_kwp_month_03": (139.89195, 181.31069),
+    "pvout_kwh_kwp_month_04": (123.89905, 166.46446),
+    "pvout_kwh_kwp_month_05": (118.97758, 158.93557),
+    "pvout_kwh_kwp_month_06": (100.47146, 151.56678),
+    "pvout_kwh_kwp_month_07": (97.513385, 154.03605),
+    "pvout_kwh_kwp_month_08": (110.05749, 155.744),
+    "pvout_kwh_kwp_month_09": (121.94785, 157.84464),
+    "pvout_kwh_kwp_month_10": (126.10063, 168.91576),
+    "pvout_kwh_kwp_month_11": (130.77933, 171.67583),
+    "pvout_kwh_kwp_month_12": (144.00505, 178.4898),
+}
+
 
 LAYER_CONFIG = {
     "lightscore": {
@@ -129,40 +157,40 @@ SCORING_COMPONENTS = {
         "layer": "ghi_kwh_m2_year",
         "bounds": SOLAR_GHI_REFERENCE_BOUNDS,
         "higher_is_better": True,
-        "weight": 0.5,
+        "weight": 0.0,
     },
     "score_pvout_suitability": {
         "label": "Solar suitability score (from PVOUT)",
         "layer": "pvout_kwh_kwp_year",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS["pvout_kwh_kwp_year"],
         "higher_is_better": True,
-        "weight": 0.0,
+        "weight": 0.5,
     },
     "score_radiance_need": {
         "label": "Energy need score (from nighttime radiance)",
         "layer": "rade9lnmu",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS["rade9lnmu"],
         "higher_is_better": False,
         "weight": 0.0,
     },
     "score_population_priority": {
         "label": "Population priority score",
         "layer": "set_pop",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS["set_pop"],
         "higher_is_better": True,
         "weight": 0.0,
     },
     "score_lit_frequency_need": {
         "label": "Energy need score (from lit-night proportion)",
         "layer": "set_prplit",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS["set_prplit"],
         "higher_is_better": False,
         "weight": 0.0,
     },
     "score_light_residual_need": {
         "label": "Energy need score (from standardized light residual)",
         "layer": "set_zscore",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS["set_zscore"],
         "higher_is_better": False,
         "weight": 0.0,
     },
@@ -206,7 +234,7 @@ for score_name, layer_name, label, higher_is_better in (
     SCORING_COMPONENTS[score_name] = {
         "label": label,
         "layer": layer_name,
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS.get(layer_name),
         "higher_is_better": higher_is_better,
         "weight": 0.0,
     }
@@ -216,7 +244,9 @@ for month in range(1, 13):
     SCORING_COMPONENTS[f"score_pvout_month_{month_text}"] = {
         "label": f"PV output suitability (month {month_text})",
         "layer": f"pvout_kwh_kwp_month_{month_text}",
-        "bounds": None,
+        "bounds": REGIONAL_REFERENCE_BOUNDS[
+            f"pvout_kwh_kwp_month_{month_text}"
+        ],
         "higher_is_better": True,
         "weight": 0.0,
     }
